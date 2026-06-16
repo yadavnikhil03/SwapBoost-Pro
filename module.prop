@@ -1,6 +1,6 @@
 id=swapboost
 name=SwapBoost
-version=1.0
-versionCode=500
+version=1.1
+versionCode=101
 author=yadavnikhil03
-description= It improves Performence by adding more zRAM
+description=It improves Performance by prioritizing zRAM.

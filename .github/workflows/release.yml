@@ -1,0 +1,58 @@
+# .github/workflows/release.yml
+name: Build and Release Magisk Module
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Prepare module files
+        id: prep
+        run: |
+          VERSION=$(grep '^version=' module.prop | cut -d '=' -f2)
+          VERSION_CODE=$(grep '^versionCode=' module.prop | cut -d '=' -f2)
+          
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "versionCode=$VERSION_CODE" >> $GITHUB_OUTPUT
+          
+          mkdir -p module_temp
+          
+          cp -r customize.sh module.prop service.sh uninstall.sh swapboost.conf.example module_temp/
+          cp -r META-INF module_temp/
+          
+          echo "Module files prepared."
+
+      - name: Create module zip
+        run: |
+          cd module_temp
+          zip -r ../SwapBoost-Pro-${{ steps.prep.outputs.version }}.zip .
+          cd ..
+
+      - name: Create Release and Upload Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "SwapBoost-Pro ${{ steps.prep.outputs.version }}"
+          tag_name: ${{ github.ref_name }}
+          body: |
+            ## SwapBoost-Pro ${{ steps.prep.outputs.version }}
+
+            ### Release Notes
+            - Please refer to the changelog on the project homepage.
+
+            ### Installation
+            Flash via Magisk Manager or custom recovery (e.g., TWRP).
+          files: |
+            SwapBoost-Pro-${{ steps.prep.outputs.version }}.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: false
