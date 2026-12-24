@@ -1,58 +1,83 @@
-# .github/workflows/release.yml
-name: Build and Release Magisk Module
+name: Release
 
+# Publishes the version in module.prop, then offers it to every installed module.
+# Start it from the Actions tab (on main) or by pushing a matching vX.Y.Z tag.
+# A published version is never rebuilt or replaced.
 on:
+  workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Prepare module files
-        id: prep
+      - uses: actions/checkout@v7
+      - id: version
         run: |
-          VERSION=$(grep '^version=' module.prop | cut -d '=' -f2)
-          VERSION_CODE=$(grep '^versionCode=' module.prop | cut -d '=' -f2)
-          
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "versionCode=$VERSION_CODE" >> $GITHUB_OUTPUT
-          
-          mkdir -p module_temp
-          
-          cp -r customize.sh module.prop service.sh uninstall.sh swapboost.conf.example module_temp/
-          cp -r META-INF module_temp/
-          
-          echo "Module files prepared."
+          tag="$(sed -n 's/^version=//p' module.prop)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match module.prop $tag"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF_NAME" != main ]; then
+            echo "::error::Releases are made from main"; exit 1
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$tag is already released; raise the version in module.prop"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Create module zip
-        run: |
-          cd module_temp
-          zip -r ../SwapBoost-Pro-${{ steps.prep.outputs.version }}.zip .
-          cd ..
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
 
-      - name: Create Release and Upload Asset
-        uses: softprops/action-gh-release@v2
+  publish:
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
         with:
-          name: "SwapBoost-Pro ${{ steps.prep.outputs.version }}"
-          tag_name: ${{ github.ref_name }}
-          body: |
-            ## SwapBoost-Pro ${{ steps.prep.outputs.version }}
+          name: swapboost
+          path: dist
 
-            ### Release Notes
-            - Please refer to the changelog on the project homepage.
+      - name: Publish the GitHub release
+        run: |
+          awk -v h="## $TAG" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+            --title "SwapBoost Pro $TAG" --notes-file notes.md
 
-            ### Installation
-            Flash via Magisk Manager or custom recovery (e.g., TWRP).
-          files: |
-            SwapBoost-Pro-${{ steps.prep.outputs.version }}.zip
-          generate_release_notes: true
-          draft: false
-          prerelease: false
+      # Last on purpose: phones must not be offered an update before its ZIP is downloadable
+      - name: Offer the update to installed modules
+        run: |
+          code="$(sed -n 's/^versionCode=//p' module.prop)"
+          zip="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SwapBoost-Pro-$TAG.zip"
+          curl -fsSIL --retry 5 --retry-all-errors -o /dev/null "$zip"
+          git fetch origin main
+          git checkout -B main origin/main
+          jq -n --arg v "$TAG" --argjson c "$code" --arg z "$zip" \
+            --arg l "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/CHANGELOG.md" \
+            '{version: $v, versionCode: $c, zipUrl: $z, changelog: $l}' > update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(release): offer $TAG to installed modules"
+          git push origin main

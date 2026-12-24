@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>SwapBoost Pro</title>
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('sb_theme'); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.style.colorScheme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top-bar" id="top-bar">
+    <div class="top-bar-inner">
+      <h1 class="app-title">SwapBoost <span class="ver" id="version"></span></h1>
+      <div class="header-actions">
+        <button type="button" id="btn-logs" class="icon-btn" aria-label="View logs">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
+        </button>
+        <button type="button" id="btn-theme" class="icon-btn" aria-label="Switch between light and dark">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" /></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" aria-label="Memory now">
+      <p class="hero-line" id="hero-line">Reading memory…</p>
+      <p class="hero-sub" id="hero-sub">&nbsp;</p>
+      <div class="ram-bar" id="ram-bar" role="img" aria-label="RAM use">
+        <span class="seg seg--used" id="seg-used"></span>
+        <span class="seg seg--zram" id="seg-zram"></span>
+        <span class="seg seg--free" id="seg-free"></span>
+      </div>
+      <dl class="legend">
+        <div><dt><i class="dot dot--used"></i>In use</dt><dd id="leg-used">–</dd></div>
+        <div><dt><i class="dot dot--zram"></i>zRAM</dt><dd id="leg-zram">–</dd></div>
+        <div><dt><i class="dot dot--free"></i>Available</dt><dd id="leg-free">–</dd></div>
+      </dl>
+    </section>
+
+    <div class="notice" id="notice" role="status" hidden>
+      <div class="notice-text"><strong id="notice-title"></strong><span id="notice-body"></span></div>
+      <button type="button" class="text-btn" id="notice-action" hidden></button>
+    </div>
+
+    <div id="settings" hidden>
+    <section class="section">
+      <h2 class="section-label" id="lbl-profile">Profile</h2>
+      <div class="mode-grid" role="radiogroup" aria-labelledby="lbl-profile" id="profiles">
+        <button type="button" class="mode-card" role="radio" data-preset="light">
+          <span class="mode-title">Light</span><span class="mode-sub">Swaps less, spares the CPU</span>
+        </button>
+        <button type="button" class="mode-card" role="radio" data-preset="balanced">
+          <span class="mode-title">Balanced</span><span class="mode-sub">For everyday use</span>
+        </button>
+        <button type="button" class="mode-card" role="radio" data-preset="max">
+          <span class="mode-title">Multitask</span><span class="mode-sub">Keeps the most apps open</span>
+        </button>
+        <button type="button" class="mode-card" role="radio" data-preset="stock">
+          <span class="mode-title">Stock</span><span class="mode-sub">Your ROM’s own settings</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section" id="sec-zram">
+      <h2 class="section-label">zRAM</h2>
+      <div class="group">
+        <div class="row row--stacked" id="row-size">
+          <div class="row-top"><label class="row-title" for="in-size">Size</label><output class="val" id="val-size" for="in-size"></output></div>
+          <input id="in-size" class="slider" type="range" min="10" max="100" step="5" />
+          <span class="row-sub" id="size-help"></span>
+        </div>
+        <div class="row row--stacked" id="row-algo">
+          <div class="row-top"><span class="row-title" id="lbl-algo">Compression</span></div>
+          <div class="chips" id="algos" role="radiogroup" aria-labelledby="lbl-algo"></div>
+          <span class="row-sub" id="algo-help"></span>
+        </div>
+        <div class="row row--stacked">
+          <div class="row-top"><label class="row-title" for="in-swappiness">Swappiness</label><output class="val" id="val-swappiness" for="in-swappiness"></output></div>
+          <input id="in-swappiness" class="slider" type="range" min="0" max="200" step="10" />
+          <span class="row-sub">Higher moves idle apps to zRAM sooner</span>
+        </div>
+        <div class="row row--stacked">
+          <div class="row-top"><label class="row-title" for="in-cache">Cache pressure</label><output class="val" id="val-cache" for="in-cache"></output></div>
+          <input id="in-cache" class="slider" type="range" min="10" max="200" step="10" />
+          <span class="row-sub">Lower keeps file listings in RAM longer</span>
+        </div>
+        <button type="button" class="row row--tap" id="row-takeover" role="switch" aria-checked="false" hidden>
+          <span class="row-text"><span class="row-title">Replace the ROM’s zRAM</span><span class="row-sub">Turns off its move-to-storage feature until you reboot</span></span>
+          <span class="switch" aria-hidden="true"><span class="switch-thumb"></span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section" id="sec-file">
+      <h2 class="section-label">Swapfile</h2>
+      <div class="group">
+        <div class="row row--stacked">
+          <div class="row-top"><span class="row-title" id="lbl-file">Extra swap on storage</span></div>
+          <div class="chips" id="files" role="radiogroup" aria-labelledby="lbl-file"></div>
+          <span class="row-sub" id="file-help"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-label">This phone</h2>
+      <dl class="group facts" id="facts"></dl>
+    </section>
+    </div>
+  </main>
+
+  <div class="apply-bar" id="apply-bar" hidden>
+    <div class="apply-inner">
+      <span class="apply-text" id="apply-text" role="status"></span>
+      <button type="button" class="pill-btn pill-btn--quiet" id="btn-discard">Discard</button>
+      <button type="button" class="pill-btn" id="btn-apply">Apply</button>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="logs-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="logs-title">
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="logs-title">Logs</h2>
+        <button type="button" class="icon-btn" id="logs-close" aria-label="Close logs">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <pre class="log-box" id="logs-text" tabindex="0"></pre>
+      <div class="sheet-actions">
+        <button type="button" class="pill-btn pill-btn--tonal" id="logs-clear">Clear</button>
+        <button type="button" class="pill-btn" id="logs-copy">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="snackbar" id="snackbar" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

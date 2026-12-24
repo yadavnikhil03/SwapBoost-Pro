@@ -1,0 +1,6 @@
+dist/
+__pycache__/
+*.zip
+.taste-skill/
+.DS_Store
+Thumbs.db

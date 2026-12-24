@@ -1,6 +1,7 @@
 id=swapboost
-name=SwapBoost
-version=1.1
-versionCode=101
+name=SwapBoost Pro
+version=v2.0.0
+versionCode=20000
 author=yadavnikhil03
-description=It improves Performance by prioritizing zRAM.
+description=Resizes zRAM, tunes swappiness and adds an optional swapfile. WebUI included. For any ROM, Android 8 to 17.
+updateJson=https://raw.githubusercontent.com/yadavnikhil03/SwapBoost-Pro/main/update.json

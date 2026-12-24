@@ -1,4 +1,5 @@
 #!/system/bin/sh
-swapoff /data/swapfile 2>/dev/null
-rm -f /data/swapfile
-swapoff /dev/block/zram0 2>/dev/null
+# zRAM and kernel settings live in memory, so the reboot that runs this already reset them.
+swapoff /data/swapboost.swap 2>/dev/null
+rm -f /data/swapboost.swap /data/swapboost.swap.tmp
+rm -rf /data/adb/swapboost

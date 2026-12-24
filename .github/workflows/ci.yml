@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq busybox-static
+      - run: shellcheck -s sh customize.sh service.sh action.sh uninstall.sh bin/swapboost.sh
+      - run: node --check webroot/app.js
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tools/build.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swapboost
+          path: dist/*
+          if-no-files-found: error
